@@ -20,12 +20,12 @@ public:
     // since the C++ Sketch base doesn't expose sketch-specific globals.
     int scl;
 
-    CA(Sketch& p, std::vector<int> r, int scl_) : p(p), ruleset(std::move(r)), scl(scl_) {
+    CA(Sketch& p, std::vector<int> r, int scl_) : ruleset(std::move(r)), scl(scl_), p(p) {
         cells.resize(p.width / scl);
         restart();
     }
 
-    explicit CA(Sketch& p) : p(p), ruleset(8, 0) {
+    explicit CA(Sketch& p) : ruleset(8, 0), p(p) {
         scl = 1;
         cells.resize(p.width / scl);
         randomize();
