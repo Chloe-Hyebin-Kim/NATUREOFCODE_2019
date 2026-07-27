@@ -17,7 +17,7 @@ public:
 
     int w = 5;
 
-    CA(Sketch& p, std::vector<int> r) : p(p), ruleset(std::move(r)) {
+    CA(Sketch& p, std::vector<int> r) : ruleset(std::move(r)), p(p) {
         cells.resize(p.width / w);
         restart();
     }

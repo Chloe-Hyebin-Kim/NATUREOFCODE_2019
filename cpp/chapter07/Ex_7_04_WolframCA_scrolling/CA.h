@@ -18,7 +18,7 @@ public:
     int cols;
     int rows;
 
-    CA(Sketch& p, std::vector<int> r) : p(p), ruleset(std::move(r)) {
+    CA(Sketch& p, std::vector<int> r) : ruleset(std::move(r)), p(p) {
         cols = p.width / w;
         rows = p.height / w;
         matrix.assign(cols, std::vector<int>(rows, 0));
