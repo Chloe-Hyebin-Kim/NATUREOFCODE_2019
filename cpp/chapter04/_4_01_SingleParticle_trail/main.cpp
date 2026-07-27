@@ -18,6 +18,13 @@ public:
         smooth();
     }
 
+    // NOTE: Sketch::run() clears the window to white every frame before
+    // calling draw(), regardless of whether background() is called here
+    // (unlike Processing, which retains the previous frame's pixels when
+    // no full-opacity background() is drawn). So this translucent
+    // fill(255, 5) + rect() trick -- which in Processing slowly fades the
+    // accumulated trail to white -- has nothing to fade here; the particle
+    // still renders correctly each frame, just without the lingering trail.
     void draw() override {
         if (mouseIsPressed) {
             noStroke();
