@@ -48,6 +48,17 @@ public:
         size(w, h);
         window_ = new sf::RenderWindow(sf::VideoMode(width, height), title);
         window_->setFramerateLimit(60);
+        // Processing's canvas persists across frames unless the sketch
+        // itself clears it (via background()) -- draw() is never called
+        // against a pre-cleared buffer. A plain sf::RenderWindow is double
+        // buffered, so drawing straight into it would alternate between two
+        // stale buffers and flicker for any sketch that relies on that
+        // persistence (trails, fading backgrounds, additive blending,
+        // "static mode" drawings). Instead, all drawing goes to a single
+        // persistent off-screen canvas_, which is then blitted to the
+        // window every frame.
+        canvas_.create(width, height);
+        canvas_.clear(sf::Color::White);
         noise_.reseed();
         setup();
 
@@ -59,8 +70,9 @@ public:
 
             if (!noLoop_ || redrawRequested_) {
                 redrawRequested_ = false;
-                window_->clear(sf::Color::White);
                 draw();
+                canvas_.display();
+                window_->draw(sf::Sprite(canvas_.getTexture()));
                 window_->display();
                 ++frameCount;
             }
@@ -85,7 +97,13 @@ public:
     // ---- color / style ----------------------------------------------------
     void background(float gray) { background(gray, gray, gray); }
     void background(float r, float g, float b, float a = 255) {
-        window_->clear(toColor(r, g, b, a));
+        // Drawn as a full-canvas rect (not canvas_.clear()) so that
+        // background(gray, lowAlpha) fades previous frames instead of
+        // wiping them -- exactly like Processing's background() does.
+        sf::RectangleShape rect(sf::Vector2f(static_cast<float>(width), static_cast<float>(height)));
+        rect.setPosition(0, 0);
+        rect.setFillColor(toColor(r, g, b, a));
+        canvas_.draw(rect, sf::RenderStates::Default);
     }
 
     void fill(float gray, float a = 255) { fill(gray, gray, gray, a); }
@@ -117,7 +135,7 @@ public:
         shape.setOrigin(1.0f, 1.0f);
         shape.setPosition(cx, cy);
         styleShape(shape);
-        window_->draw(shape, currentTransform());
+        canvas_.draw(shape, currentTransform());
     }
 
     void rect(float x, float y, float w, float h) {
@@ -127,7 +145,7 @@ public:
         sf::RectangleShape shape(sf::Vector2f(rw, rh));
         shape.setPosition(rx, ry);
         styleShape(shape);
-        window_->draw(shape, currentTransform());
+        canvas_.draw(shape, currentTransform());
     }
 
     void line(float x1, float y1, float x2, float y2) {
@@ -135,12 +153,12 @@ public:
             sf::Vertex(sf::Vector2f(x1, y1), strokeEnabled_ ? strokeColor_ : sf::Color::Black),
             sf::Vertex(sf::Vector2f(x2, y2), strokeEnabled_ ? strokeColor_ : sf::Color::Black),
         };
-        window_->draw(verts, 2, sf::Lines, currentTransform());
+        canvas_.draw(verts, 2, sf::Lines, currentTransform());
     }
 
     void point(float x, float y) {
         sf::Vertex v(sf::Vector2f(x, y), strokeEnabled_ ? strokeColor_ : sf::Color::Black);
-        window_->draw(&v, 1, sf::Points, currentTransform());
+        canvas_.draw(&v, 1, sf::Points, currentTransform());
     }
 
     void triangle(float x1, float y1, float x2, float y2, float x3, float y3) {
@@ -149,7 +167,7 @@ public:
         shape.setPoint(1, sf::Vector2f(x2, y2));
         shape.setPoint(2, sf::Vector2f(x3, y3));
         styleShape(shape);
-        window_->draw(shape, currentTransform());
+        canvas_.draw(shape, currentTransform());
     }
 
     void quad(float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4) {
@@ -159,7 +177,7 @@ public:
         shape.setPoint(2, sf::Vector2f(x3, y3));
         shape.setPoint(3, sf::Vector2f(x4, y4));
         styleShape(shape);
-        window_->draw(shape, currentTransform());
+        canvas_.draw(shape, currentTransform());
     }
 
     void beginShape() { shapeVerts_.clear(); }
@@ -169,7 +187,7 @@ public:
         sf::ConvexShape shape(shapeVerts_.size());
         for (size_t i = 0; i < shapeVerts_.size(); ++i) shape.setPoint(i, shapeVerts_[i]);
         styleShape(shape);
-        window_->draw(shape, currentTransform());
+        canvas_.draw(shape, currentTransform());
         shapeVerts_.clear();
     }
 
@@ -196,7 +214,7 @@ public:
             sf::Text t(str, font_, static_cast<unsigned int>(textSize_));
             t.setPosition(x, y);
             t.setFillColor(fillEnabled_ ? fillColor_ : sf::Color::Black);
-            window_->draw(t, currentTransform());
+            canvas_.draw(t, currentTransform());
         }
     }
     void text(float value, float x, float y) { text(std::to_string(value), x, y); }
@@ -210,6 +228,7 @@ public:
 
 private:
     sf::RenderWindow* window_ = nullptr;
+    sf::RenderTexture canvas_;
     sf::Color fillColor_ = sf::Color::White;
     sf::Color strokeColor_ = sf::Color::Black;
     bool fillEnabled_ = true;
